@@ -16,6 +16,8 @@ Maybe just give each player a pin for their input and sync everything for
 simplicity.
 Yes, the host needs a pin for each client's input. All other pins are free for
 syncing game state. Functions to translate from state to pins and back.
+
+It works! But clearly needs to be less mental. Don't send 60 messages a second!
 */
 
 const params = new URL(document.location.toString()).searchParams;
@@ -48,6 +50,8 @@ room.onPeerJoin = (peerId) => {
 
 room.onPeerLeave = (peerId) => {
   delete players[peerId];
+  console.log("players", players);
+
   //   const index = players.indexOf(peerId);
   //   if (index > -1) {
   //     players.splice(index, 1);
@@ -84,7 +88,7 @@ const stateAction = room.makeAction("state");
 
 stateAction.onMessage = (data, { peerId }) => {
   if (isClient) {
-    //console.log(data);
+    // console.log("received state", peerId, data);
     // Data should be a list of no more than 120 bytes.
     // gpio.splice(8, data.length, ...data);
     for (i = 0; i < data.length; i++) {
@@ -115,12 +119,14 @@ var unsubscribe = gpio.subscribe(function (indices) {
   // Next several are reserved for the server to receive input.
   if (isClient) {
     if (indices.includes(0)) {
-      // console.log("sending input", gpio[0]);
+      //   console.log("sending input", gpio[0]);
       inputAction.send(gpio[0]);
     }
   }
 
   if (isHost) {
-    stateAction.send(gpio.slice(8, 128));
+    const state = gpio.slice(8);
+    // console.log("sending state", state);
+    stateAction.send(state);
   }
 });

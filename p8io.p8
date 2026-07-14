@@ -11,10 +11,10 @@ player_count=8 --max players
 function _init()
  host=false
  objects={}
- for i=0,player_count do
+ for i=1,player_count do
  	add(objects,{
- 		x=flr(rnd(16)),
- 		y=flr(rnd(16))
+ 		x=1,--flr(rnd(16)),
+ 		y=1--flr(rnd(16))
  	})
  end
 end
@@ -29,22 +29,33 @@ function _update60()
  --send local input bitfield
  --to host
  local input=peek(0x5f4c)
- poke(gpio,input)
+ if input!=peek(gpio) then
+  poke(gpio,input)
+ end
  
  --apply client inputs
  if host then
-	 for i=0,player_count do
-	 	local input=peek(gpio+i)
+	 for i=1,player_count do
+	 	local input=peek(gpio+i-1)
 	 	--printh(input)
-	 	if (input&0x01!=0) objects[i+1].x-=1
-	 	if (input&0x02!=0) objects[i+1].x+=1
-	 	if (input&0x04!=0) objects[i+1].y-=1
-	 	if (input&0x08!=0) objects[i+1].y+=1
+	 	if (input&0x01!=0) objects[i].x-=1
+	 	if (input&0x02!=0) objects[i].x+=1
+	 	if (input&0x04!=0) objects[i].y-=1
+	 	if (input&0x08!=0) objects[i].y+=1
+	  
+	  --or directly update pins here
+	  --but that seems too brittle.
+	  --real games aren't trivial
+	  --like this.
+	 
 	 end
 	end
  
  --sync client state with host
  if host then
+  --only fire when updating.
+  --need to get new state and
+  --compare before writing.
  	write_state()
  else
   read_state()
@@ -70,22 +81,36 @@ end
 --to be synced with clients.
 function write_state()
  for i,obj in ipairs(objects) do
-  poke(state-2+i*2,obj.x)
-  poke(state-2+i*2+1,obj.y)
+  local pin=state+i*2-2
+  local oldx=peek(pin)
+  local oldy=peek(pin+1)
+  
+  if obj.x!=oldx then
+  	poke(pin,obj.x)
+  	printh(i.."x:"..obj.x)
+  end
+  
+  if obj.y!=oldy then
+  	poke(pin+1,obj.y)
+  	printh(i.."y:"..obj.y)
+  end
  end
 end
 
 --turn server state from bytes
 --into updated game objects.
 function read_state()
- --for k in pairs(objects) do  
- -- objects[k].x=peek(state-2+i*2)
- -- objects[k].y=peek(state-2+i*2+1)
- --end
- for i,obj in ipairs(objects) do
-  obj.x=peek(state-2+i*2)
-  obj.y=peek(state-2+i*2+1)
+ for i in pairs(objects) do
+  local pin=state+i*2-2
+  objects[i].x=peek(pin)
+  objects[i].y=peek(pin+1)
  end
+ 
+ --for i,obj in ipairs(objects) do
+ -- local pin=state+i*2-2
+ -- obj.x=peek(pin)
+ -- obj.y=peek(pin+1)
+ --end
 end
 -->8
 --utils
